@@ -158,8 +158,9 @@ function computeRenameEditsForPairs(
         continue;
       }
       try {
+        // A placeholder keeps pointing at the path it named, for when it is created
         const target = workspace.resolveLink(oldResource, link);
-        if (target.isPlaceholder() || newUriByOldPath.has(target.path)) {
+        if (newUriByOldPath.has(target.path)) {
           continue;
         }
         const edit = computeHtmlLinkEdit(workspace, link, newUri, target);

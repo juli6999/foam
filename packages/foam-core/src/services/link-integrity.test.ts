@@ -536,7 +536,7 @@ describe('rename edits for links in HTML', () => {
     expect(newTexts(edits)).toEqual([['/workspace/page.html', '[[roadmap]]']]);
   });
 
-  it('rewrites the relative links of an HTML file that moves', () => {
+  it('rewrites the relative links of an HTML file that moves, placeholders included', () => {
     const plan = md('plan.md', '# Plan');
     const page = html(
       'page.html',
@@ -565,6 +565,7 @@ describe('rename edits for links in HTML', () => {
     expect(newTexts(edits)).toEqual([
       ['/workspace/page.html', 'href="../../plan.md"'],
       ['/workspace/page.html', 'src="../../img/chart.png"'],
+      ['/workspace/page.html', 'href="../../missing.html"'],
     ]);
   });
 
