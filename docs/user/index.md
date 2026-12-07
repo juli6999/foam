@@ -9,6 +9,7 @@ Foam is a personal knowledge management system built on [Visual Studio Code](htt
 - **Wikilinks** - Connect thoughts with `[[double bracket]]` syntax
 - **Block anchors** - Link or embed specific paragraphs, list items, and headings with `[[note#^id]]`
 - **Embeds** - Include content from other notes with `![[note]]` syntax
+- **HTML notes** - Link HTML pages and Markdown notes both ways
 - **Backlinks** - Automatically discover connections between notes
 - **Graph visualization** - See your knowledge network visually
 - **Daily notes** - Capture timestamped thoughts
@@ -43,6 +44,7 @@ Coming from Obsidian? See [[migrating-from-obsidian]].
 - [[footnotes]]
 - [[block-anchors]]
 - [[embeds]]
+- [[html-notes]]
 - [[foam-queries]]
 - [[smart-folders]]
 - [[tags]]
