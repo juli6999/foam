@@ -584,6 +584,21 @@ describe('Directory index', () => {
     expect(ws.findByDirectory('/foo/bar')).toEqual(readme);
   });
 
+  it('should promote the index note in the default extension when the owner is deleted', () => {
+    const index = createTestNote({ uri: '/foo/bar/index.md' });
+    const readmeHtml = createTestNote({ uri: '/foo/bar/README.html' });
+    const readmeMd = createTestNote({ uri: '/foo/bar/README.md' });
+    for (const readmes of [
+      [readmeMd, readmeHtml],
+      [readmeHtml, readmeMd],
+    ]) {
+      const ws = createTestWorkspace().set(index);
+      readmes.forEach(r => ws.set(r));
+      ws.delete(index.uri);
+      expect(ws.findByDirectory('/foo/bar')).toEqual(readmeMd);
+    }
+  });
+
   it('should return null when the only index file is deleted', () => {
     const ws = createTestWorkspace();
     const index = createTestNote({ uri: '/foo/bar/index.md' });

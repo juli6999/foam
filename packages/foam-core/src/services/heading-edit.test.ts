@@ -1,4 +1,5 @@
 import {
+  createNoteFromHtml,
   createNoteFromMarkdown,
   createTestWorkspace,
 } from '../../test/test-utils';
@@ -154,6 +155,32 @@ describe('HeadingEdit', () => {
   });
 
   describe('createRenameSectionEdits', () => {
+    it('leaves links that name an HTML heading by its id, which does not change', () => {
+      const ws = createTestWorkspace();
+      const report = createNoteFromHtml(
+        '/report.html',
+        '<h2 id="risiken">Risiken</h2>'
+      );
+      const page = createNoteFromHtml(
+        '/page.html',
+        '<a href="report.html#risiken">r</a> [[report.html#Risiken]]'
+      );
+      ws.set(report).set(page);
+      const graph = FoamGraph.fromWorkspace(ws);
+
+      const result = HeadingEdit.createRenameSectionEdits(
+        graph,
+        ws,
+        report.uri,
+        'Risiken',
+        'Offene Risiken'
+      );
+
+      expect(result.edits.map(e => e.edit.newText)).toEqual([
+        '[[report.html#Offene Risiken]]',
+      ]);
+    });
+
     it('should update a wikilink with a section reference', () => {
       const ws = createTestWorkspace();
       const noteA = createNoteFromMarkdown(

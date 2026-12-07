@@ -226,7 +226,12 @@ export abstract class HeadingEdit {
      * the form that resolves outside Foam; it settles a heading that is
      * already its own slug, which `Section.match` can only call exact.
      */
+    // An explicit anchor, as an HTML heading's `id`, outlives its text
+    const oldId = target?.sections.find(s => s.label === oldLabel)?.id;
     const renamed = (reference: string, inUrl: boolean): string | null => {
+      if (oldId !== undefined && reference === oldId) {
+        return null;
+      }
       const kind = Section.match(oldLabel, reference);
       if (!kind) {
         return null;

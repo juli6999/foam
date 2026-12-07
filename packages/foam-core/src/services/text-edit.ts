@@ -90,7 +90,7 @@ export abstract class TextEdit {
 // Each line keeps its own ending: '\n' breaks a line, and a '\r' right before
 // it belongs to the ending, so a character past the end of a line clamps to
 // before its '\r\n' or '\n'
-const getOffset = (text: string, position: Position): number => {
+export const getOffset = (text: string, position: Position): number => {
   let lineStart = 0;
   for (let line = 0; line < position.line; line++) {
     const lineBreak = text.indexOf('\n', lineStart);

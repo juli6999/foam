@@ -98,8 +98,14 @@ function toPlainText(html: string): string {
     .trim();
 }
 
-const isNameChar = (c: string) => /[A-Za-z0-9:_-]/.test(c);
-const isSpace = (c: string) => /\s/.test(c);
+// Character tests by code: they run for every character of the document
+const isSpace = (c: number) => c === 32 || (c >= 9 && c <= 13); // space, tab to return
+const isLetter = (c: number) => (c | 32) >= 97 && (c | 32) <= 122;
+const isNameChar = (c: number) =>
+  isLetter(c) || (c >= 48 && c <= 58) || c === 95 || c === 45; // 0-9 : _ -
+/** Ends an attribute name: space, quotes, `>`, `/` or `=` */
+const endsAttributeName = (c: number) =>
+  isSpace(c) || c === 34 || c === 39 || c === 62 || c === 47 || c === 61;
 
 /**
  * Reads the attributes of a start tag from `i`, just after its name, up to
@@ -111,8 +117,12 @@ function scanAttributes(
   i: number
 ): { attributes: HtmlAttribute[]; end: number } {
   const attributes: HtmlAttribute[] = [];
+  const skipSpace = (from: number) => {
+    while (from < text.length && isSpace(text.charCodeAt(from))) from++;
+    return from;
+  };
   while (i < text.length) {
-    while (i < text.length && isSpace(text[i])) i++;
+    i = skipSpace(i);
     if (text[i] === '>') {
       return { attributes, end: i + 1 };
     }
@@ -121,35 +131,46 @@ function scanAttributes(
       continue;
     }
     const nameStart = i;
-    while (i < text.length && !/[\s"'>/=]/.test(text[i])) i++;
+    while (i < text.length && !endsAttributeName(text.charCodeAt(i))) i++;
     if (i === nameStart) {
       // A stray quote, skipped so the scan moves on
       i++;
       continue;
     }
     const name = text.slice(nameStart, i).toLowerCase();
-    let j = i;
-    while (j < text.length && isSpace(text[j])) j++;
+    let j = skipSpace(i);
     if (text[j] !== '=') {
       attributes.push({ name, value: '', start: nameStart, end: i });
       continue;
     }
-    j++;
-    while (j < text.length && isSpace(text[j])) j++;
+    j = skipSpace(j + 1);
     const quote = text[j];
-    let value: string;
     if (quote === '"' || quote === "'") {
       const close = text.indexOf(quote, j + 1);
-      const valueEnd = close < 0 ? text.length : close;
-      value = text.slice(j + 1, valueEnd);
-      i = close < 0 ? text.length : close + 1;
+      if (close < 0) {
+        // A value never closed runs to the end of the document, as does the
+        // tag, which a browser then drops: no attribute to read
+        return { attributes, end: text.length };
+      }
+      i = close + 1;
+      attributes.push({
+        name,
+        value: text.slice(j + 1, close),
+        start: nameStart,
+        end: i,
+      });
     } else {
       const valueStart = j;
-      while (j < text.length && !isSpace(text[j]) && text[j] !== '>') j++;
-      value = text.slice(valueStart, j);
+      while (j < text.length && !isSpace(text.charCodeAt(j)) && text[j] !== '>')
+        j++;
+      attributes.push({
+        name,
+        value: text.slice(valueStart, j),
+        start: nameStart,
+        end: j,
+      });
       i = j;
     }
-    attributes.push({ name, value, start: nameStart, end: i });
   }
   return { attributes, end: text.length };
 }
@@ -192,14 +213,15 @@ function tokenize(text: string): HtmlToken[] {
     }
     const closing = text[lt + 1] === '/';
     const nameStart = lt + (closing ? 2 : 1);
-    if (!/[A-Za-z]/.test(text[nameStart] ?? '')) {
+    if (!isLetter(text.charCodeAt(nameStart))) {
       // A `<` that opens no tag is text
       i = lt + 1;
       continue;
     }
     flushText(lt);
     let nameEnd = nameStart;
-    while (nameEnd < text.length && isNameChar(text[nameEnd])) nameEnd++;
+    while (nameEnd < text.length && isNameChar(text.charCodeAt(nameEnd)))
+      nameEnd++;
     const name = text.slice(nameStart, nameEnd).toLowerCase();
     const { attributes, end } = scanAttributes(text, nameEnd);
     tokens.push({
@@ -370,6 +392,18 @@ export function createHtmlParser(): ResourceParser {
         positionAt(text.length).line + 1,
         0
       );
+      // A section ends where the next heading of its level or higher starts
+      const sectionEnds = headings.map(() => endOfDocument);
+      const open: number[] = [];
+      headings.forEach((heading, index) => {
+        while (
+          open.length > 0 &&
+          headings[open[open.length - 1]].level >= heading.level
+        ) {
+          sectionEnds[open.pop()!] = positionAt(heading.start);
+        }
+        open.push(index);
+      });
       headings.forEach((heading, index) => {
         const label = toPlainText(
           text.slice(heading.labelStart, heading.labelEnd)
@@ -380,15 +414,12 @@ export function createHtmlParser(): ResourceParser {
         if (heading.level === 1 && !firstH1) {
           firstH1 = label;
         }
-        const next = headings
-          .slice(index + 1)
-          .find(other => other.level <= heading.level);
         const section: Section = {
           label,
           level: heading.level,
           range: Range.createFromPosition(
             positionAt(heading.start),
-            next ? positionAt(next.start) : endOfDocument
+            sectionEnds[index]
           ),
           headingRange: rangeOf(heading.start, heading.end),
           labelRange: rangeOf(heading.labelStart, heading.labelEnd),
@@ -428,8 +459,12 @@ function toResourceLink(
   if (SCHEME_REGEX.test(value) || value.startsWith('//')) {
     return { type: 'external', rawText, isEmbed, definition: value };
   }
-  const target = uri.resolve(value.split('#')[0].split('?')[0]);
-  if (target.path === uri.path) {
+  // Not `uri.resolve`, which would give `page` the extension of `page.html`
+  const { path } = URI.parse(value, 'file');
+  const target = path.startsWith('/')
+    ? path
+    : uri.getDirectory().joinPath(path).path;
+  if (target === uri.path) {
     return null;
   }
   return { type: 'link', rawText, isEmbed };

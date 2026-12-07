@@ -148,6 +148,16 @@ describe('HTML parser', () => {
       const resource = parse('<p>1 < 2 [[x]]</p>');
       expect(resource.links.map(l => l.rawText)).toEqual(['[[x]]']);
     });
+
+    it('keeps a link to a file named like the document without its extension', () => {
+      const resource = parse('<a href="page">p</a>');
+      expect(resource.links.map(l => l.rawText)).toEqual(['href="page"']);
+    });
+
+    it('reads no link from an attribute whose quote is never closed', () => {
+      const resource = parse('<a href="x.html>x</a>\n<p>[[y]]</p>');
+      expect(resource.links).toEqual([]);
+    });
   });
 
   describe('sections', () => {

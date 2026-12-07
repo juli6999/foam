@@ -232,24 +232,30 @@ export class FoamWorkspace implements IDisposable {
     return this._directoryIndexPriority(uri) !== -1;
   }
 
+  /**
+   * Orders directory index files, the owner first: by name, then a note in
+   * the default extension before others (`index.md` before `index.html`).
+   */
+  private _compareDirectoryIndex(a: URI, b: URI): number {
+    const byName =
+      this._directoryIndexPriority(a) - this._directoryIndexPriority(b);
+    if (byName !== 0) return byName;
+    const isDefault = (uri: URI) =>
+      uri.getExtension() === this.defaultExtension ? 0 : 1;
+    return isDefault(a) - isDefault(b);
+  }
+
   private _registerDirectoryIndex(resource: Resource): void {
     if (resource.type !== 'note') return;
-    const priority = this._directoryIndexPriority(resource.uri);
-    if (priority === -1) return;
+    if (this._directoryIndexPriority(resource.uri) === -1) return;
 
     const dirPath = normalize(resource.uri.getDirectory().path);
     const currentOwnerUri = this._directoryIndex.get(dirPath);
-    if (currentOwnerUri) {
-      const currentPriority = this._directoryIndexPriority(currentOwnerUri);
-      if (priority > currentPriority) return; // current owner has higher priority
-      // Between equals, a note in the default extension wins (`index.md` over `index.html`)
-      if (
-        priority === currentPriority &&
-        (currentOwnerUri.getExtension() === this.defaultExtension ||
-          resource.uri.getExtension() !== this.defaultExtension)
-      )
-        return;
-    }
+    if (
+      currentOwnerUri &&
+      this._compareDirectoryIndex(resource.uri, currentOwnerUri) >= 0
+    )
+      return; // the current owner comes first, or ties and was there first
     this._directoryIndex.set(dirPath, resource.uri);
   }
 
@@ -267,13 +273,13 @@ export class FoamWorkspace implements IDisposable {
 
     // Resource already removed from _resources — scan remaining for a next-best candidate
     const nextOwner = this.list()
-      .filter(r => normalize(r.uri.getDirectory().path) === dirPath)
-      .map(r => ({
-        resource: r,
-        priority: this._directoryIndexPriority(r.uri),
-      }))
-      .filter(({ priority }) => priority !== -1)
-      .sort((a, b) => a.priority - b.priority)[0]?.resource;
+      .filter(
+        r =>
+          r.type === 'note' &&
+          this._directoryIndexPriority(r.uri) !== -1 &&
+          normalize(r.uri.getDirectory().path) === dirPath
+      )
+      .sort((a, b) => this._compareDirectoryIndex(a.uri, b.uri))[0];
 
     if (nextOwner) {
       this._directoryIndex.set(dirPath, nextOwner.uri);

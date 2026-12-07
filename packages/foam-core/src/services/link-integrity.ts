@@ -44,7 +44,8 @@ function toCorrectCase(lowerId: string, dirUri: URI): string {
 /**
  * The edit pointing an HTML attribute link, from a file that will be at
  * `sourceUri`, at a file that will be at `targetUri`. A root-relative link
- * stays root-relative. Undefined when the link would not change.
+ * stays root-relative, a link to a directory one to its directory. Undefined
+ * when the link would not change.
  */
 function computeHtmlLinkEdit(
   workspace: FoamWorkspace,
@@ -53,13 +54,24 @@ function computeHtmlLinkEdit(
   targetUri: URI
 ) {
   const { target } = MarkdownLink.analyzeLink(link);
+  const toDirectory =
+    target.endsWith('/') && workspace.isDirectoryIndexFile(targetUri);
+  const targetPath = toDirectory
+    ? targetUri.getDirectory().path
+    : targetUri.path;
   const root = target.startsWith('/')
-    ? workspace.roots.find(r => isPathWithin(targetUri.path, r.path))
+    ? workspace.roots.find(r => isPathWithin(targetPath, r.path))
     : undefined;
   let newTarget = root
-    ? '/' + relativeTo(targetUri.path, root.path)
-    : relativeTo(targetUri.path, sourceUri.getDirectory().path);
-  if (target.startsWith('./') && !newTarget.startsWith('../')) {
+    ? '/' + relativeTo(targetPath, root.path)
+    : relativeTo(targetPath, sourceUri.getDirectory().path);
+  if (toDirectory) {
+    newTarget = newTarget.replace(/\/?$/, '/');
+  }
+  if (!root && newTarget === '/') {
+    // The source's own directory
+    newTarget = './';
+  } else if (target.startsWith('./') && !newTarget.startsWith('../')) {
     newTarget = './' + newTarget;
   }
   const edit = MarkdownLink.createUpdateLinkEdit(link, { target: newTarget });

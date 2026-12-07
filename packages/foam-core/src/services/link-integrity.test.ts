@@ -601,6 +601,38 @@ describe('rename edits for links in HTML', () => {
     ]);
   });
 
+  it('keeps a link to a directory a link to the directory when its index moves', () => {
+    const index = html('docs/index.html', '<h1>Docs</h1>');
+    const page = html('page.html', '<a href="docs/">docs</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(index, page);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      page.uri,
+      at('sub/page.html')
+    );
+
+    expect(newTexts(edits)).toEqual([
+      ['/workspace/page.html', 'href="../docs/"'],
+    ]);
+  });
+
+  it('links to its own directory as ./ once the file moves into it', () => {
+    const index = html('docs/index.html', '<h1>Docs</h1>');
+    const page = html('page.html', '<a href="docs/">docs</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(index, page);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      page.uri,
+      at('docs/page.html')
+    );
+
+    expect(newTexts(edits)).toEqual([['/workspace/page.html', 'href="./"']]);
+  });
+
   it('leaves markdown links to VS Code', () => {
     const plan = md('plan.md', '# Plan');
     const notes = md('notes.md', '[plan](plan.md)');

@@ -2,6 +2,7 @@ import { ResourceLink } from '../model/note';
 import { Range } from '../model/range';
 import { URI } from '../model/uri';
 import { TextEdit } from './text-edit';
+import { decodeHtmlEntities } from './html-parser';
 
 /**
  * Splits `[[target#section|alias]]`. The wikilink runs from the first `[[` to
@@ -116,14 +117,28 @@ function parseHtmlAttributeLink(text: string) {
     name,
     equals,
     quote,
-    /** Without the query, which names no file */
+    /** As written, without the query, which names no file */
     target: questionMark < 0 ? reference : reference.slice(0, questionMark),
     /** `?…` as written, or empty */
     query: questionMark < 0 ? '' : reference.slice(questionMark),
+    /** As written */
     section: hash < 0 ? '' : value.slice(hash + 1),
     /** Offset of `section` in `text`, -1 without a `#` */
     sectionOffset: hash < 0 ? -1 : valueOffset + hash + 1,
   };
+}
+
+/**
+ * A path as an attribute value holds it: characters that would end it or
+ * change its meaning percent-encoded, `&` as a character reference.
+ */
+function toAttributeTarget(path: string): string {
+  return path
+    .replace(/%/g, '%25')
+    .replace(/ /g, '%20')
+    .replace(/#/g, '%23')
+    .replace(/\?/g, '%3F')
+    .replace(/&/g, '&amp;');
 }
 
 export abstract class MarkdownLink {
@@ -190,10 +205,11 @@ export abstract class MarkdownLink {
 
         const attribute = parseHtmlAttributeLink(link.rawText);
         if (attribute) {
-          const blockMatch = attribute.section.match(/^\^([a-zA-Z0-9-]+)$/);
+          const section = decodeHtmlEntities(attribute.section);
+          const blockMatch = section.match(/^\^([a-zA-Z0-9-]+)$/);
           return {
-            target: attribute.target,
-            section: blockMatch ? '' : attribute.section,
+            target: decodeHtmlEntities(attribute.target),
+            section: blockMatch ? '' : section,
             blockId: blockMatch?.[1] ?? '',
             alias: '',
           };
@@ -313,15 +329,25 @@ export abstract class MarkdownLink {
       if ((delta.type ?? 'link') !== 'link' || delta.isEmbed !== undefined) {
         throw new Error('An HTML attribute link stays an HTML attribute');
       }
-      const newTarget = (delta.target ?? attribute.target).replace(/ /g, '%20');
-      const newSection = delta.section ?? attribute.section;
+      // What does not change stays as written
+      const newTarget =
+        delta.target === undefined
+          ? attribute.target
+          : toAttributeTarget(delta.target);
+      const newSection =
+        delta.section === undefined
+          ? attribute.section
+          : delta.section.replace(/&/g, '&amp;');
       const value = `${newTarget}${attribute.query}${
         newSection ? '#' : ''
       }${newSection}`;
       // An unquoted value stays unquoted unless it no longer can be
       const quote = attribute.quote || (/[\s"'=<>`]/.test(value) ? '"' : '');
+      const quoted = quote
+        ? value.replaceAll(quote, quote === '"' ? '&quot;' : '&#39;')
+        : value;
       return {
-        newText: `${attribute.name}${attribute.equals}${quote}${value}${quote}`,
+        newText: `${attribute.name}${attribute.equals}${quote}${quoted}${quote}`,
         range: link.range,
       };
     }

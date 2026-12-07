@@ -46,6 +46,16 @@ describe('HtmlResourceProvider', () => {
     ).toEqual('<h2 id="ziele">Ziele</h2>\n<p>Z</p>');
   });
 
+  it('reads a section of a document written on one line', async () => {
+    const store = new InMemoryDataStore();
+    const uri = root.joinPath('plan.html');
+    await store.write(uri, '<h2 id="a">A</h2><p>x</p><h2>B</h2><p>y</p>');
+    const provider = new HtmlResourceProvider(store);
+    expect(await provider.readAsMarkdown(uri.with({ fragment: 'a' }))).toEqual(
+      '<h2 id="a">A</h2><p>x</p>'
+    );
+  });
+
   describe('link resolution', () => {
     const setup = () => {
       const workspace = createTestWorkspace([root]);
@@ -87,6 +97,18 @@ describe('HtmlResourceProvider', () => {
         plan.uri.toString(),
         other.uri.toString(),
       ]);
+    });
+
+    it('resolves a target written with character references', () => {
+      const workspace = createTestWorkspace([root]);
+      const page = createNoteFromHtml(
+        '/workspace/page.html',
+        '<a href="Tom&amp;Jerry.html">x</a>',
+        root
+      );
+      const target = createNoteFromHtml('/workspace/Tom&Jerry.html', '', root);
+      [page, target].forEach(r => workspace.set(r));
+      expect(workspace.resolveLink(page, page.links[0])).toEqual(target.uri);
     });
 
     it('connects HTML and markdown both ways in the graph', () => {
@@ -150,6 +172,27 @@ describe('MarkdownLink with HTML attribute links', () => {
     expect(
       MarkdownLink.createUpdateLinkEdit(link, { target: "it's.png" }).newText
     ).toEqual('src="it\'s.png"');
+  });
+
+  it('encodes the characters a new target cannot hold as written', () => {
+    const link = linkIn('<a href="plan.html#ziele">x</a>');
+    const rewrite = (target: string) =>
+      MarkdownLink.createUpdateLinkEdit(link, { target }).newText;
+    expect(rewrite('C#.html')).toEqual('href="C%23.html#ziele"');
+    expect(rewrite('100%? b.html')).toEqual('href="100%25%3F%20b.html#ziele"');
+    expect(rewrite('Tom&Jerry.html')).toEqual(
+      'href="Tom&amp;Jerry.html#ziele"'
+    );
+    expect(rewrite('say "hi".html')).toEqual(
+      'href="say%20&quot;hi&quot;.html#ziele"'
+    );
+  });
+
+  it('keeps a target and section that do not change as written', () => {
+    const link = linkIn('<a href="Tom&amp;Jerry.html#a%20b">x</a>');
+    expect(
+      MarkdownLink.createUpdateLinkEdit(link, { alias: 'ignored' }).newText
+    ).toEqual('href="Tom&amp;Jerry.html#a%20b"');
   });
 
   it('refuses to turn an attribute into a wikilink', () => {

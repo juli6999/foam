@@ -9,7 +9,7 @@ import {
   toVsCodeUri,
   lintIssueToDiagnostic,
 } from '../../utils/vsc-utils';
-import { isMdDocument } from '../../services/editor';
+import { getFoamDocSelectors, isMdDocument } from '../../services/editor';
 import {
   AMBIGUOUS_IDENTIFIER_CODE,
   UNKNOWN_SECTION_CODE,
@@ -100,7 +100,7 @@ export default async function activate(
       );
     }),
     vscode.languages.registerCodeActionsProvider(
-      'markdown',
+      getFoamDocSelectors(),
       new IdentifierResolver(foam.workspace.defaultExtension),
       {
         providedCodeActionKinds: IdentifierResolver.providedCodeActionKinds,
