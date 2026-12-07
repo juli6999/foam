@@ -10,7 +10,9 @@ import {
   IMatcher,
   IWatcher,
   createMarkdownParser,
+  createHtmlAwareParser,
   MarkdownResourceProvider,
+  HtmlResourceProvider,
   bootstrap,
   Config,
   DefaultFoamConfig,
@@ -217,9 +219,10 @@ export async function loadWorkspaceFromDirectory(
   );
 
   const noteExtensions = options.noteExtensions ?? Config.getNotesExtensions();
-  const parser = createMarkdownParser();
+  const parser = createHtmlAwareParser(createMarkdownParser());
   const providers = [
     new MarkdownResourceProvider(dataStore, parser, noteExtensions),
+    new HtmlResourceProvider(dataStore),
     new AttachmentResourceProvider(Config.getAttachmentExtensions()),
   ];
 

@@ -26,7 +26,12 @@ import { VsCodeOutputLogger, exposeLogger } from './vscode/services/logging';
 import { VsCodeFoamConfig } from './vscode/config';
 import { AttachmentResourceProvider } from '@foam/core';
 import { VsCodeWatcher } from './vscode/services/watcher';
-import { createMarkdownParser } from '@foam/core';
+import {
+  createHtmlAwareParser,
+  createMarkdownParser,
+  HtmlResourceProvider,
+  htmlExtensions,
+} from '@foam/core';
 import VsCodeBasedParserCache from './vscode/services/cache';
 import { createMatcherAndDataStore } from './vscode/services/editor';
 import { buildWorkspaceWatchGlob } from './vscode/utils/watch-glob';
@@ -91,7 +96,7 @@ export async function activate(context: ExtensionContext) {
     );
 
     const watchGlob = buildWorkspaceWatchGlob(
-      notesExtensions,
+      [...notesExtensions, ...htmlExtensions],
       attachmentProvider
     );
     const watcher = new VsCodeWatcher(
@@ -135,11 +140,13 @@ export async function activate(context: ExtensionContext) {
     const parserCache = await VsCodeBasedParserCache.create(context);
     context.subscriptions.push(parserCache);
     // A change to `markdown.math.enabled` applies from the next activation
-    const parser = createMarkdownParser([], parserCache, profiler.onParse, {
-      math: workspace
-        .getConfiguration('markdown')
-        .get<boolean>('math.enabled', true),
-    });
+    const parser = createHtmlAwareParser(
+      createMarkdownParser([], parserCache, profiler.onParse, {
+        math: workspace
+          .getConfiguration('markdown')
+          .get<boolean>('math.enabled', true),
+      })
+    );
 
     const workspaceRoots =
       workspace.workspaceFolders?.map(folder => fromVsCodeUri(folder.uri)) ??
@@ -152,8 +159,18 @@ export async function activate(context: ExtensionContext) {
       notesExtensions,
       directoryMode
     );
+    const htmlProvider = new HtmlResourceProvider(
+      dataStore,
+      undefined,
+      htmlExtensions,
+      directoryMode
+    );
 
-    context.subscriptions.push(markdownProvider, attachmentProvider);
+    context.subscriptions.push(
+      markdownProvider,
+      htmlProvider,
+      attachmentProvider
+    );
 
     // Initialize embedding provider
     const experimentalEnabled = workspace
@@ -172,7 +189,7 @@ export async function activate(context: ExtensionContext) {
       watcher,
       dataStore,
       parser,
-      providers: [markdownProvider, attachmentProvider],
+      providers: [markdownProvider, htmlProvider, attachmentProvider],
       defaultExtension,
       embeddingProvider,
     });

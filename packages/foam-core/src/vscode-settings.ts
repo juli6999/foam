@@ -259,6 +259,7 @@ export function foamConfigFromVsCodeSettings(settings: unknown): IFoamConfig {
     graphStyle: getObject(raw, 'foam.graph.style'),
     supportedLanguages: getStringArray(raw, 'foam.supportedLanguages', [
       'markdown',
+      'html',
     ]),
   });
 }

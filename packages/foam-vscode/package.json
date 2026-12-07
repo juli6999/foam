@@ -684,9 +684,10 @@
         "foam.supportedLanguages": {
           "type": "array",
           "default": [
-            "markdown"
+            "markdown",
+            "html"
           ],
-          "description": "List of languages to treat as Markdown-like documents."
+          "description": "List of languages whose documents Foam navigates, completes and checks links in."
         },
         "foam.completion.label": {
           "type": "string",

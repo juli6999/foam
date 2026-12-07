@@ -65,13 +65,14 @@ export function formatMarkdownTooltip(content: string): MarkdownString {
 
 // Generate the document selector dynamically
 export const getFoamDocSelectors = () =>
-  getFoamVsCodeConfig<string[]>('supportedLanguages', ['markdown']).flatMap(
-    lang => [
-      { language: lang, scheme: 'file' }, // Local files
-      { language: lang, scheme: 'vscode-vfs' }, // Remote files
-      { language: lang, scheme: 'untitled' }, // Untitled files
-    ]
-  );
+  getFoamVsCodeConfig<string[]>('supportedLanguages', [
+    'markdown',
+    'html',
+  ]).flatMap(lang => [
+    { language: lang, scheme: 'file' }, // Local files
+    { language: lang, scheme: 'vscode-vfs' }, // Remote files
+    { language: lang, scheme: 'untitled' }, // Untitled files
+  ]);
 
 /**
  * Resolves the URI of the currently active tab, falling back to the active text
@@ -200,7 +201,7 @@ export function onDidChangeActiveTab(listener: () => void): Disposable {
 export function isMdDocument(document: TextDocument): boolean {
   const supportedLanguages = getFoamVsCodeConfig<string[]>(
     'supportedLanguages',
-    ['markdown']
+    ['markdown', 'html']
   );
   return supportedLanguages.includes(document.languageId);
 }

@@ -144,7 +144,7 @@ export class DefaultFoamConfig implements IFoamConfig {
   getGraphOnStartup() { return false; }
   getGraphNavigateToPreview() { return false; }
   getGraphStyle() { return {}; }
-  getSupportedLanguages() { return ['markdown']; }
+  getSupportedLanguages() { return ['markdown', 'html']; }
 }
 
 /**

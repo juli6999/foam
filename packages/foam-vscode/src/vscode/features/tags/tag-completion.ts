@@ -27,6 +27,10 @@ export class TagCompletionProvider
     document: vscode.TextDocument,
     position: vscode.Position
   ): vscode.ProviderResult<vscode.CompletionList<vscode.CompletionItem>> {
+    // HTML has no tags, and a `#` there is usually CSS or a fragment
+    if (document.languageId === 'html') {
+      return null;
+    }
     const text = document.getText();
     const offset = document.offsetAt(position);
     const context = completionAt(text, offset);

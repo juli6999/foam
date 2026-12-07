@@ -5,6 +5,7 @@ import { FoamWorkspace } from '@foam/core';
 import { Foam } from '@foam/core';
 import { Range } from '@foam/core';
 import { fromVsCodeUri, toVsCodeRange } from '../../utils/vsc-utils';
+import { isMdDocument } from '../../services/editor';
 import { monitorFoamVsCodeConfig } from '../../config';
 import { CONFIG_FOOTNOTES_ENABLE } from '../navigation/navigation-provider';
 
@@ -33,7 +34,7 @@ const updateDecorations =
     isFootnotesEnabled: () => boolean
   ) =>
   (editor: vscode.TextEditor) => {
-    if (!editor || editor.document.languageId !== 'markdown') {
+    if (!editor || !isMdDocument(editor.document)) {
       return;
     }
     const note = parser.parse(

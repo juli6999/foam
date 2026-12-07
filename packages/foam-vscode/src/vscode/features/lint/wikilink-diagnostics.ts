@@ -9,6 +9,7 @@ import {
   toVsCodeUri,
   lintIssueToDiagnostic,
 } from '../../utils/vsc-utils';
+import { isMdDocument } from '../../services/editor';
 import {
   AMBIGUOUS_IDENTIFIER_CODE,
   UNKNOWN_SECTION_CODE,
@@ -123,7 +124,7 @@ export function updateDiagnostics(
   collection: vscode.DiagnosticCollection
 ): void {
   collection.clear();
-  if (!document || document.languageId !== 'markdown') {
+  if (!document || !isMdDocument(document)) {
     return;
   }
 

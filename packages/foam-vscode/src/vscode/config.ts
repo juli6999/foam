@@ -188,7 +188,7 @@ export class VsCodeFoamConfig implements IFoamConfig {
   getSupportedLanguages(): string[] {
     return workspace
       .getConfiguration('foam')
-      .get('supportedLanguages', ['markdown']);
+      .get('supportedLanguages', ['markdown', 'html']);
   }
 }
 

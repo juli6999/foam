@@ -12,7 +12,12 @@ import { URI } from '@foam/core';
 import { Logger } from '@foam/core';
 import { TextEdit as FoamTextEdit } from '@foam/core';
 import { Foam, bootstrap } from '@foam/core';
-import { createMarkdownParser } from '@foam/core';
+import {
+  createHtmlAwareParser,
+  createMarkdownParser,
+  HtmlResourceProvider,
+  isHtmlUri,
+} from '@foam/core';
 import { GenericDataStore, AlwaysIncludeMatcher, IWatcher } from '@foam/core';
 import { MarkdownResourceProvider } from '@foam/core';
 import { randomString } from './test-utils';
@@ -735,6 +740,10 @@ export class Diagnostic {
   }
 }
 
+export class DiagnosticRelatedInformation {
+  constructor(public location: Location, public message: string) {}
+}
+
 // ===== SnippetString =====
 
 export class SnippetString {
@@ -871,7 +880,7 @@ class MockTextDocument implements TextDocument {
   public readonly uri: Uri;
   public readonly fileName: string;
   public readonly isUntitled: boolean = false;
-  public readonly languageId: string = 'markdown';
+  public readonly languageId: string;
   public readonly version: number = 1;
   public readonly isDirty: boolean = false;
   public readonly isClosed: boolean = false;
@@ -883,6 +892,7 @@ class MockTextDocument implements TextDocument {
   constructor(uri: Uri, content?: string) {
     this.uri = uri;
     this.fileName = uri.fsPath;
+    this.languageId = /\.html?$/i.test(uri.path) ? 'html' : 'markdown';
 
     if (content !== undefined) {
       this._content = content;
@@ -1676,7 +1686,10 @@ class TestFoam {
             if (entry.isDirectory()) {
               const subFiles = await findMarkdownFiles(fullPath);
               files.push(...subFiles);
-            } else if (entry.isFile() && entry.name.endsWith('.md')) {
+            } else if (
+              entry.isFile() &&
+              (entry.name.endsWith('.md') || isHtmlUri(URI.file(fullPath)))
+            ) {
               files.push(URI.file(fullPath));
             }
           }
@@ -1696,11 +1709,14 @@ class TestFoam {
 
     // Create services
     const dataStore = new GenericDataStore(listFiles, readFile);
-    const parser = createMarkdownParser();
+    const parser = createHtmlAwareParser(createMarkdownParser());
     const matcher = new AlwaysIncludeMatcher(); // Accept all markdown files
 
     // Create resource providers
-    const providers = [new MarkdownResourceProvider(dataStore, parser)];
+    const providers = [
+      new MarkdownResourceProvider(dataStore, parser),
+      new HtmlResourceProvider(dataStore),
+    ];
 
     // Create file watcher for automatic workspace updates
     const vsCodeWatcher = workspace.createFileSystemWatcher('**/*');
@@ -2524,10 +2540,12 @@ export const languages = {
   },
 
   createDiagnosticCollection(_name?: string): any {
-    const items = new Map<any, any[]>();
+    const items = new Map<string, any[]>();
     return {
-      set: (uri: any, diagnostics: any[]) => items.set(uri, diagnostics),
-      delete: (uri: any) => items.delete(uri),
+      set: (uri: any, diagnostics: any[]) =>
+        items.set(uri.toString(), diagnostics),
+      get: (uri: any) => items.get(uri.toString()),
+      delete: (uri: any) => items.delete(uri.toString()),
       clear: () => items.clear(),
       dispose: () => items.clear(),
     };

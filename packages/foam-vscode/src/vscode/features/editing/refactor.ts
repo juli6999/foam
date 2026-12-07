@@ -5,6 +5,7 @@ import {
   Foam,
   listDirectoryRenamePairs,
   Logger,
+  MarkdownLink,
   type URI,
 } from '@foam/core';
 import { getFoamVsCodeConfig } from '../../config';
@@ -106,7 +107,11 @@ export default async function activate(
         if (
           foam.graph
             .getBacklinks(foamOldUri)
-            .some(c => c.link.type === 'link')
+            .some(
+              c =>
+                c.link.type === 'link' &&
+                !MarkdownLink.isHtmlAttribute(c.link)
+            )
         ) {
           hasMarkdownBacklinks = true;
         }
