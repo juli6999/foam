@@ -49,16 +49,20 @@ HTML-Dateien haben automatisch den Typ `html`.
 | Markdown → HTML       | `[[status-2027-01.html]]`, `[[status-2027-01.html#risiken]]`          |
 | HTML → Markdown/HTML  | `<a href="../ziele/umsatz.md#messgroesse">…</a>`                      |
 | HTML → Notiz per Name | `[[meilenstein-m1]]` direkt im Text                                   |
+| HTML → Ordner         | `<a href="../meilensteine/">…</a>` (zeigt auf `index.md` darin)       |
+| Abschnitt einbetten   | `![[status-2027-01.html#risiken]]` (Markdown)                         |
 | Bilder                | `![[chart.png]]` (Markdown), `<img src="../assets/chart.png">` (HTML) |
 
 Regeln:
 
 1. **Ein Link auf HTML braucht die Endung.** `[[status]]` findet nur `status.md`, eine `status.html` erreicht man nur mit `[[status.html]]`.
-2. **In Markdown immer Wikilinks verwenden, keine `[text](pfad.md)`-Links.** Foam schreibt Wikilinks beim Verschieben um. Markdown-Links aktualisiert nur VS Code selbst, die CLI und der MCP-Server tun es nicht.
+2. **In Markdown immer Wikilinks verwenden, keine `[text](pfad.md)`-Links.** Wikilinks schreibt Foam beim Verschieben überall um. Markdown-Links passen weder CLI noch MCP-Server an, VS Code nur auf Markdown-Dateien und Bilder, nicht auf HTML.
 3. **In HTML gelten `href` (bei `<a>`) und `src` (bei `<img>`) als Links**, außerdem `[[wikilinks]]` im Fließtext. In `<script>`, `<style>`, `<code>`, `<pre>`, Kommentaren und anderen Attributen erkennt Foam keine Wikilinks.
-4. **Überschriften in HTML bekommen eine stabile `id`:** `<h2 id="risiken">Offene Risiken</h2>`. Ein Link kann einen Abschnitt über die `id`, den Text oder den Slug ansprechen. Die `id` bleibt auch dann gültig, wenn sich der Text ändert.
-5. **Ein Link auf eine Notiz, die es noch nicht gibt, ist erlaubt.** Foam führt ihn als Platzhalter. Im Planungsprojekt heißt das: Ein Platzhalter ist ein offener Punkt.
-6. Der Titel einer HTML-Datei kommt aus `<title>`, sonst aus dem ersten `<h1>`. Setze immer ein `<title>`.
+4. **Jede HTML-Überschrift bekommt eine `id`, und Links auf HTML-Abschnitte nennen diese `id`:** `<h2 id="risiken">Offene Risiken</h2>`, verlinkt als `#risiken`. Nur die `id` funktioniert auch im Browser, und beim Umbenennen der Überschrift bleibt ein solcher Link unverändert gültig. Links über Text oder Slug (`#Offene Risiken`, `#offene-risiken`) löst Foam zwar auf, ein Browser aber nicht.
+5. **Überschriften enthalten nur Text**, kein `<em>`, `<a>` o. Ä. `foam rename section` ersetzt den ganzen Inhalt der Überschrift durch den neuen Text, als reinen Text: Markup darin geht verloren, `<` und `&` im neuen Namen vermeiden.
+6. **Dateinamen aus Kleinbuchstaben, Ziffern und Bindestrichen** (`status-2027-01.html`). Leerzeichen, `#`, `?`, `%` und `&` muss man in `href` kodieren, und `#` trennt in Wikilinks den Abschnitt ab.
+7. **Ein Link auf eine Notiz, die es noch nicht gibt, ist erlaubt.** Foam führt ihn als Platzhalter. Im Planungsprojekt heißt das: Ein Platzhalter ist ein offener Punkt.
+8. Der Titel einer HTML-Datei kommt aus `<title>`, sonst aus dem ersten `<h1>`. Setze immer ein `<title>`.
 
 ## Werkzeuge
 
@@ -92,7 +96,7 @@ Die globalen Optionen (`--workspace`, `--format json`) stehen **hinter** dem Bef
 
 ### MCP-Server
 
-`foam mcp` startet einen MCP-Server über stdio. Ohne Zusatzoption ist er nur lesend. `--allow-writes` schaltet Schreibwerkzeuge frei. Werkzeuge sind unter anderem `list_resources`, `get_resource`, `read_resource`, `get_connections`, `get_outline`, `get_placeholders`, `get_orphans`, `search_by_property`, `search_resources`, `traverse_graph` sowie mit Schreibrechten `create_resource`, `update_resource` und `move_resource`. `move_resource` schreibt die Links genauso um wie `foam note move`.
+`foam mcp` startet einen MCP-Server über stdio. Ohne Zusatzoption ist er nur lesend. `--allow-writes` schaltet Schreibwerkzeuge frei. Werkzeuge sind unter anderem `list_resources`, `get_resource`, `read_resource`, `get_connections`, `get_outline`, `get_placeholders`, `get_orphans`, `get_deadends`, `search_by_property`, `search_resources`, `traverse_graph` sowie mit Schreibrechten `create_resource`, `update_resource`, `move_resource` und `delete_resource`. `move_resource` schreibt die Links genauso um wie `foam note move`. `delete_resource` verschiebt die Datei nach `.foam/trash`; Links auf sie werden zu Platzhaltern, also vorher `get_connections` prüfen.
 
 ### VS Code
 
@@ -101,7 +105,7 @@ Mit der Extension aus dem Fork stehen Graph (`Foam: Show Graph`), Backlinks-Pane
 ## Arbeitsregeln
 
 1. **Dateien nie mit `mv`, `git mv` oder durch Löschen und Neuanlegen verschieben.** Immer `foam note move` (oder `move_resource`, oder den VS-Code-Explorer) verwenden. Nur dann werden Wikilinks, `href`/`src`-Links auf die Datei und die relativen Links in einer verschobenen HTML-Datei angepasst.
-2. **Vor dem Ändern einer Notiz ihre Links ansehen:** `foam links <id>`. Wer eine Notiz löscht oder umbaut, muss wissen, wer auf sie zeigt.
+2. **Vor dem Ändern oder Löschen einer Notiz ihre Links ansehen:** `foam links <id>`. Wer eine Notiz löscht oder umbaut, muss wissen, wer auf sie zeigt, und diese Links anpassen.
 3. **Nach jeder Änderung prüfen:**
    ```bash
    foam list placeholders   # neue Einträge = neue offene Punkte oder Tippfehler in Links
@@ -112,7 +116,7 @@ Mit der Extension aus dem Fork stehen Graph (`Foam: Show Graph`), Backlinks-Pane
 4. **Jede neue Notiz wird von mindestens einer bestehenden aus verlinkt**, meist von `index.md` oder der passenden Übersicht.
 5. **Status ändert sich im Frontmatter**, nicht durch Verschieben in andere Ordner. Erledigte Meilensteine bleiben, wo sie sind.
 6. **HTML-Berichte von Hand oder per Skript erzeugen, Links aber immer relativ setzen** (`../ziele/x.md`), nicht absolut zum Dateisystem (`/home/...`). Ein Link mit führendem `/` zählt ab der Projektwurzel.
-7. **Abschnitte umbenennen mit `foam rename section`**, damit Links mit `#abschnitt` mitziehen.
+7. **Abschnitte umbenennen mit `foam rename section`**, damit Links über Text oder Slug mitziehen. Links über die `id` bleiben, wie sie sind.
 8. Keine neuen Ordner oder Frontmatter-Felder erfinden, wenn es passende gibt. Neue Felder in dieser Datei ergänzen.
 
 ## Typische Aufgaben
@@ -126,7 +130,7 @@ foam note create --title "M3 – Rollout" --dir meilensteine --property type=mei
 Inhalt ergänzen, abhängige Ziele als `[[ziel-...]]` verlinken und den Meilenstein von `index.md` aus verlinken.
 
 **Statusbericht als HTML erstellen**
-`berichte/status-JJJJ-MM.html` mit `<title>`, Überschriften mit `id` und Links per `href` auf die Meilensteine und Risiken. Danach `foam links status-JJJJ-MM.html --outgoing` prüfen: Jedes Ziel muss aufgelöst sein und darf nicht als Platzhalter erscheinen.
+`berichte/status-JJJJ-MM.html` mit `<title>`, Überschriften mit `id` und relativen Links per `href` auf die Meilensteine und Risiken (`../meilensteine/m1-prototyp.md`). Danach `foam links status-JJJJ-MM.html --outgoing` prüfen: Jedes Ziel muss aufgelöst sein und darf nicht als Platzhalter erscheinen.
 
 **Offene Punkte zusammenstellen**
 

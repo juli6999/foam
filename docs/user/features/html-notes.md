@@ -49,7 +49,15 @@ When you rename or move a file, Foam rewrites:
 - `href` and `src` attributes pointing at it, keeping their `#section`,
 - the relative links inside an HTML file you move.
 
-Standard Markdown links are left to VS Code (`markdown.updateLinksOnFileMove.enabled`).
+Standard Markdown links are left to VS Code (`markdown.updateLinksOnFileMove.enabled`). VS Code updates them only for the files `markdown.updateLinksOnFileMove.include` lists, which leaves out HTML by default. To keep `[report](status-report.html)` working when the page moves, add HTML to the default list:
+
+```json
+"markdown.updateLinksOnFileMove.include": [
+  "**/*.{md,mkd,mdwn,mdown,markdown,markdn,mdtxt,mdtext,workbook}",
+  "**/*.{jpg,jpe,jpeg,png,bmp,gif,ico,webp,avif,tiff,svg,mp4}",
+  "**/*.{html,htm}"
+]
+```
 
 ## Turning it off
 
