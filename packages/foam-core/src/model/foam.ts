@@ -11,6 +11,8 @@ import { Logger, withTiming, withTimingAsync } from '../utils/log';
 import { GlobMatcher } from '../services/glob-matcher';
 import { createMarkdownParser } from '../services/markdown-parser';
 import { MarkdownResourceProvider } from '../services/markdown-provider';
+import { HtmlResourceProvider } from '../services/html-provider';
+import { createHtmlAwareParser } from '../services/html-parser';
 import {
   AttachmentResourceProvider,
   defaultAttachmentExtensions,
@@ -53,7 +55,7 @@ export interface BootstrapOptions {
   /** Defaults to `createMarkdownParser()` */
   parser?: ResourceParser;
   /**
-   * Defaults to `.md` notes, plus images and
+   * Defaults to `.md` and HTML notes, plus images and
    * {@link defaultAttachmentExtensions} as attachments
    */
   providers?: ResourceProvider[];
@@ -72,9 +74,10 @@ export const bootstrap = async ({
     roots.map(uri => ({ uri, include: ['**/*'], exclude: ALWAYS_EXCLUDED }))
   ),
   watcher,
-  parser = createMarkdownParser(),
+  parser = createHtmlAwareParser(createMarkdownParser()),
   providers = [
     new MarkdownResourceProvider(dataStore, parser),
+    new HtmlResourceProvider(dataStore),
     new AttachmentResourceProvider(defaultAttachmentExtensions),
   ],
   defaultExtension = '.md',

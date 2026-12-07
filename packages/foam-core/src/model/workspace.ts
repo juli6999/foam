@@ -241,7 +241,14 @@ export class FoamWorkspace implements IDisposable {
     const currentOwnerUri = this._directoryIndex.get(dirPath);
     if (currentOwnerUri) {
       const currentPriority = this._directoryIndexPriority(currentOwnerUri);
-      if (priority >= currentPriority) return; // current owner has equal or higher priority
+      if (priority > currentPriority) return; // current owner has higher priority
+      // Between equals, a note in the default extension wins (`index.md` over `index.html`)
+      if (
+        priority === currentPriority &&
+        (currentOwnerUri.getExtension() === this.defaultExtension ||
+          resource.uri.getExtension() !== this.defaultExtension)
+      )
+        return;
     }
     this._directoryIndex.set(dirPath, resource.uri);
   }

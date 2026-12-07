@@ -4,6 +4,7 @@ import {
   listDirectoryRenamePairs,
 } from './link-integrity';
 import {
+  createNoteFromHtml,
   createNoteFromMarkdown,
   createTestWorkspace,
 } from '../../test/test-utils';
@@ -474,5 +475,143 @@ describe('listDirectoryRenamePairs', () => {
     );
 
     expect(pairs).toEqual([]);
+  });
+});
+
+describe('rename edits for links in HTML', () => {
+  const at = (path: string) => URI.file('/workspace/' + path);
+  const html = (path: string, text: string) =>
+    createNoteFromHtml('/workspace/' + path, text);
+  const md = (path: string, text: string) =>
+    createNoteFromMarkdown('/workspace/' + path, text);
+  const newTexts = (edits: ReturnType<typeof computeWikilinkRenameEdits>) =>
+    edits.map(e => [e.uri.path, e.edit.newText]);
+
+  it('rewrites the href pointing at a renamed note, keeping its section', () => {
+    const plan = md('plan.md', '# Plan\n## Ziele');
+    const page = html('docs/page.html', '<a href="../plan.md#ziele">x</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(plan, page);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      plan.uri,
+      at('archive/plan v2.md')
+    );
+
+    expect(newTexts(edits)).toEqual([
+      ['/workspace/docs/page.html', 'href="../archive/plan%20v2.md#ziele"'],
+    ]);
+  });
+
+  it('keeps a root-relative href root-relative', () => {
+    const plan = html('plan.html', '<h1>Plan</h1>');
+    const page = html('docs/page.html', '<a href="/plan.html">x</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(plan, page);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      plan.uri,
+      at('archive/plan.html')
+    );
+
+    expect(newTexts(edits)).toEqual([
+      ['/workspace/docs/page.html', 'href="/archive/plan.html"'],
+    ]);
+  });
+
+  it('rewrites wikilinks in HTML text like those in markdown', () => {
+    const plan = md('plan.md', '# Plan');
+    const page = html('page.html', '<p>See [[plan]]</p>');
+    const { workspace, graph } = createWorkspaceAndGraph(plan, page);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      plan.uri,
+      at('roadmap.md')
+    );
+
+    expect(newTexts(edits)).toEqual([['/workspace/page.html', '[[roadmap]]']]);
+  });
+
+  it('rewrites the relative links of an HTML file that moves', () => {
+    const plan = md('plan.md', '# Plan');
+    const page = html(
+      'page.html',
+      [
+        '<a href="plan.md">p</a>',
+        '<img src="img/chart.png">',
+        '<a href="/plan.md">root</a>',
+        '<a href="https://example.com">e</a>',
+        '<a href="missing.html">m</a>',
+      ].join('\n')
+    );
+    const chart = {
+      ...md('img/chart.png', ''),
+      type: 'image',
+      uri: at('img/chart.png'),
+    };
+    const { workspace, graph } = createWorkspaceAndGraph(plan, page, chart);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      page.uri,
+      at('docs/sub/page.html')
+    );
+
+    expect(newTexts(edits)).toEqual([
+      ['/workspace/page.html', 'href="../../plan.md"'],
+      ['/workspace/page.html', 'src="../../img/chart.png"'],
+    ]);
+  });
+
+  it('leaves links between files that move together alone', () => {
+    const a = html('docs/a.html', '<a href="b.html">b</a>');
+    const b = html('docs/b.html', '<a href="a.html">a</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(a, b);
+
+    const edits = computeDirectoryWikilinkRenameEdits(
+      workspace,
+      graph,
+      at('docs'),
+      at('archive/docs')
+    );
+
+    expect(edits).toEqual([]);
+  });
+
+  it('rewrites links from a moved directory to the files that stay', () => {
+    const plan = md('plan.md', '# Plan');
+    const a = html('docs/a.html', '<a href="../plan.md">p</a>');
+    const { workspace, graph } = createWorkspaceAndGraph(plan, a);
+
+    const edits = computeDirectoryWikilinkRenameEdits(
+      workspace,
+      graph,
+      at('docs'),
+      at('archive/docs')
+    );
+
+    expect(newTexts(edits)).toEqual([
+      ['/workspace/docs/a.html', 'href="../../plan.md"'],
+    ]);
+  });
+
+  it('leaves markdown links to VS Code', () => {
+    const plan = md('plan.md', '# Plan');
+    const notes = md('notes.md', '[plan](plan.md)');
+    const { workspace, graph } = createWorkspaceAndGraph(plan, notes);
+
+    const edits = computeWikilinkRenameEdits(
+      workspace,
+      graph,
+      plan.uri,
+      at('roadmap.md')
+    );
+
+    expect(edits).toEqual([]);
   });
 });

@@ -35,7 +35,9 @@ export type {
 export { LoadProfiler } from './services/load-profiler';
 export type { LoadProfileStats, ParseSample } from './services/load-profiler';
 export { EventLoopMonitor, formatMemoryUsage } from './services/host-metrics';
-export { MarkdownResourceProvider, createMarkdownReferences } from './services/markdown-provider';
+export { MarkdownResourceProvider, createMarkdownReferences, resolveResourceLink } from './services/markdown-provider';
+export { HtmlResourceProvider } from './services/html-provider';
+export { createHtmlParser, createHtmlAwareParser, htmlExtensions, isHtmlUri } from './services/html-parser';
 export {
   AttachmentResourceProvider,
   imageExtensions,

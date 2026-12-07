@@ -563,6 +563,17 @@ describe('Directory index', () => {
     expect(ws.findByDirectory('/foo/bar')).toEqual(index);
   });
 
+  it('should prefer an index note in the default extension over one in HTML, in either order', () => {
+    const md = createTestNote({ uri: '/foo/bar/index.md' });
+    const html = createTestNote({ uri: '/foo/bar/index.html' });
+    expect(
+      createTestWorkspace().set(md).set(html).findByDirectory('/foo/bar')
+    ).toEqual(md);
+    expect(
+      createTestWorkspace().set(html).set(md).findByDirectory('/foo/bar')
+    ).toEqual(md);
+  });
+
   it('should promote README when index is deleted', () => {
     const ws = createTestWorkspace();
     const index = createTestNote({ uri: '/foo/bar/index.md' });

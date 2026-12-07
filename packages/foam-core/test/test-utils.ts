@@ -5,6 +5,8 @@ import { Range } from '../src/model/range';
 import { URI } from '../src/model/uri';
 import { FoamWorkspace } from '../src/model/workspace';
 import { MarkdownResourceProvider } from '../src/services/markdown-provider';
+import { HtmlResourceProvider } from '../src/services/html-provider';
+import { createHtmlParser } from '../src/services/html-parser';
 import { Resource } from '../src/model/note';
 import { createMarkdownParser } from '../src/services/markdown-parser';
 import { IDataStore } from '../src/services/datastore';
@@ -93,20 +95,25 @@ export const createTestWorkspace = (
 ) => {
   const workspace = new FoamWorkspace(workspaceRoots);
   const parser = createMarkdownParser();
-  const provider = new MarkdownResourceProvider(
-    dataStore ?? {
-      read: _ => Promise.resolve(''),
-      list: () => Promise.resolve([]),
-      write: () => Promise.resolve(),
-      delete: () => Promise.resolve(),
-      move: () => Promise.resolve(),
-      exists: () => Promise.resolve(false),
-    },
-    parser,
-    ['.md'],
-    directoryMode
+  const store: IDataStore = dataStore ?? {
+    read: _ => Promise.resolve(''),
+    list: () => Promise.resolve([]),
+    write: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+    move: () => Promise.resolve(),
+    exists: () => Promise.resolve(false),
+  };
+  workspace.registerProvider(
+    new MarkdownResourceProvider(store, parser, ['.md'], directoryMode)
   );
-  workspace.registerProvider(provider);
+  workspace.registerProvider(
+    new HtmlResourceProvider(
+      store,
+      createHtmlParser(),
+      undefined,
+      directoryMode
+    )
+  );
   return workspace;
 };
 
@@ -188,6 +195,14 @@ export const createNoteFromMarkdown = (
   text: string,
   root: URI = URI.file('/')
 ): Resource => testParser.parse(root.resolve(uri), text);
+
+const testHtmlParser = createHtmlParser();
+
+export const createNoteFromHtml = (
+  uri: string,
+  text: string,
+  root: URI = URI.file('/')
+): Resource => testHtmlParser.parse(root.resolve(uri), text);
 
 export const wait = (ms: number) =>
   new Promise(resolve => setTimeout(resolve, ms));

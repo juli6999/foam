@@ -98,7 +98,42 @@ function parseDirectLink(text: string) {
   };
 }
 
+/**
+ * Splits an HTML attribute holding a link, `href="target#section"`, as the
+ * HTML parser records it. The value may be quoted either way or not at all.
+ */
+function parseHtmlAttributeLink(text: string) {
+  const match = /^(href|src)(\s*=\s*)(["']?)([^]*)\3$/i.exec(text);
+  if (!match) {
+    return undefined;
+  }
+  const [, name, equals, quote, value] = match;
+  const valueOffset = name.length + equals.length + quote.length;
+  const hash = value.indexOf('#');
+  const reference = hash < 0 ? value : value.slice(0, hash);
+  const questionMark = reference.indexOf('?');
+  return {
+    name,
+    equals,
+    quote,
+    /** Without the query, which names no file */
+    target: questionMark < 0 ? reference : reference.slice(0, questionMark),
+    /** `?…` as written, or empty */
+    query: questionMark < 0 ? '' : reference.slice(questionMark),
+    section: hash < 0 ? '' : value.slice(hash + 1),
+    /** Offset of `section` in `text`, -1 without a `#` */
+    sectionOffset: hash < 0 ? -1 : valueOffset + hash + 1,
+  };
+}
+
 export abstract class MarkdownLink {
+  /** Whether the link is an attribute of an HTML element, as `href="…"` */
+  public static isHtmlAttribute(link: ResourceLink): boolean {
+    return (
+      link.type === 'link' && parseHtmlAttributeLink(link.rawText) !== undefined
+    );
+  }
+
   /** A link Foam parses lies on one line, so an offset into it is a column */
   private static rangeOf(link: ResourceLink, span: [number, number]): Range {
     const { line, character } = link.range.start;
@@ -150,6 +185,17 @@ export abstract class MarkdownLink {
             section: defBlockMatch ? '' : defFragment ?? '',
             blockId: defBlockMatch?.[1] ?? '',
             alias: alias, // Alias from rawText
+          };
+        }
+
+        const attribute = parseHtmlAttributeLink(link.rawText);
+        if (attribute) {
+          const blockMatch = attribute.section.match(/^\^([a-zA-Z0-9-]+)$/);
+          return {
+            target: attribute.target,
+            section: blockMatch ? '' : attribute.section,
+            blockId: blockMatch?.[1] ?? '',
+            alias: '',
           };
         }
 
@@ -233,6 +279,15 @@ export abstract class MarkdownLink {
     if (link.rawText.includes('\n')) {
       return undefined;
     }
+    const attribute = parseHtmlAttributeLink(link.rawText);
+    if (attribute) {
+      return attribute.sectionOffset >= 0
+        ? [
+            attribute.sectionOffset,
+            attribute.sectionOffset + attribute.section.length,
+          ]
+        : undefined;
+    }
     const parsed = parseDirectLink(link.rawText);
     return parsed && parsed.sectionOffset >= 0
       ? [parsed.sectionOffset, parsed.sectionOffset + parsed.section.length]
@@ -251,6 +306,24 @@ export abstract class MarkdownLink {
   ): TextEdit {
     if (link.type === 'external') {
       throw new Error('Cannot update an external link');
+    }
+    const attribute =
+      link.type === 'link' ? parseHtmlAttributeLink(link.rawText) : undefined;
+    if (attribute) {
+      if ((delta.type ?? 'link') !== 'link' || delta.isEmbed !== undefined) {
+        throw new Error('An HTML attribute link stays an HTML attribute');
+      }
+      const newTarget = (delta.target ?? attribute.target).replace(/ /g, '%20');
+      const newSection = delta.section ?? attribute.section;
+      const value = `${newTarget}${attribute.query}${
+        newSection ? '#' : ''
+      }${newSection}`;
+      // An unquoted value stays unquoted unless it no longer can be
+      const quote = attribute.quote || (/[\s"'=<>`]/.test(value) ? '"' : '');
+      return {
+        newText: `${attribute.name}${attribute.equals}${quote}${value}${quote}`,
+        range: link.range,
+      };
     }
     const { target, section, blockId, alias, title } =
       MarkdownLink.analyzeLink(link);

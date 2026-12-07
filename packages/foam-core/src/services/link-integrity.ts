@@ -1,9 +1,10 @@
 import { FoamGraph } from '../model/graph';
-import { Resource } from '../model/note';
+import { Resource, ResourceLink } from '../model/note';
 import { URI } from '../model/uri';
 import { FoamWorkspace } from '../model/workspace';
 import { MarkdownLink } from './markdown-link';
 import { WorkspaceTextEdit } from './text-edit';
+import { isPathWithin, relativeTo } from '../utils/path';
 
 /**
  * Builds a future-state workspace reflecting the given renames.
@@ -41,8 +42,35 @@ function toCorrectCase(lowerId: string, dirUri: URI): string {
 }
 
 /**
+ * The edit pointing an HTML attribute link, from a file that will be at
+ * `sourceUri`, at a file that will be at `targetUri`. A root-relative link
+ * stays root-relative. Undefined when the link would not change.
+ */
+function computeHtmlLinkEdit(
+  workspace: FoamWorkspace,
+  link: ResourceLink,
+  sourceUri: URI,
+  targetUri: URI
+) {
+  const { target } = MarkdownLink.analyzeLink(link);
+  const root = target.startsWith('/')
+    ? workspace.roots.find(r => isPathWithin(targetUri.path, r.path))
+    : undefined;
+  let newTarget = root
+    ? '/' + relativeTo(targetUri.path, root.path)
+    : relativeTo(targetUri.path, sourceUri.getDirectory().path);
+  if (target.startsWith('./') && !newTarget.startsWith('../')) {
+    newTarget = './' + newTarget;
+  }
+  const edit = MarkdownLink.createUpdateLinkEdit(link, { target: newTarget });
+  return edit.newText === link.rawText ? undefined : edit;
+}
+
+/**
  * Core computation: given a list of (oldResource → newUri) pairs, computes
- * all wikilink edits needed in files that link to those resources.
+ * all link edits needed in files that link to those resources: wikilinks
+ * anywhere, and HTML attribute links, also those of the moved files
+ * themselves. Markdown links are left to VS Code, which updates them.
  *
  * Uses a future-state workspace for identifier computation, so that:
  * - Files being renamed don't compete with their own old paths.
@@ -61,6 +89,10 @@ function computeRenameEditsForPairs(
 
   const futureWorkspace = buildFutureWorkspace(workspace, renames);
   const allEdits: WorkspaceTextEdit[] = [];
+  const newUriByOldPath = new Map(
+    renames.map(({ oldResource, newUri }) => [oldResource.uri.path, newUri])
+  );
+  const futureUri = (uri: URI) => newUriByOldPath.get(uri.path) ?? uri;
 
   for (const { oldResource, newUri } of renames) {
     const connections = graph.getBacklinks(oldResource.uri);
@@ -68,6 +100,22 @@ function computeRenameEditsForPairs(
     const oldDirIdentifier = workspace.getDirectoryIdentifier(oldResource.uri);
 
     for (const connection of connections) {
+      if (MarkdownLink.isHtmlAttribute(connection.link)) {
+        try {
+          const edit = computeHtmlLinkEdit(
+            workspace,
+            connection.link,
+            futureUri(connection.source),
+            newUri
+          );
+          if (edit) {
+            allEdits.push({ uri: connection.source, edit });
+          }
+        } catch {
+          // A single unparsable link must not abort the whole rename
+        }
+        continue;
+      }
       if (connection.link.type !== 'wikilink') {
         continue;
       }
@@ -96,6 +144,28 @@ function computeRenameEditsForPairs(
           target: identifier,
         });
         allEdits.push({ uri: connection.source, edit });
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  // The relative links of a moved HTML file to files that stay where they are.
+  // Links to files that move too were rewritten above, as their backlinks.
+  for (const { oldResource, newUri } of renames) {
+    for (const link of oldResource.links) {
+      if (!MarkdownLink.isHtmlAttribute(link)) {
+        continue;
+      }
+      try {
+        const target = workspace.resolveLink(oldResource, link);
+        if (target.isPlaceholder() || newUriByOldPath.has(target.path)) {
+          continue;
+        }
+        const edit = computeHtmlLinkEdit(workspace, link, newUri, target);
+        if (edit) {
+          allEdits.push({ uri: oldResource.uri, edit });
+        }
       } catch {
         continue;
       }

@@ -94,6 +94,8 @@ export interface Section {
   headingRange: Range;
   /** The heading's text as written, without markers, closing `#`s or a trailing `^anchor` */
   labelRange: Range;
+  /** An explicit anchor, as an HTML heading's `id`, that links may name instead of the label */
+  id?: string;
 }
 
 /** How a link's fragment names a heading: by its text, or by its slug */
@@ -242,6 +244,10 @@ export abstract class Resource {
     );
     if (exact) {
       return exact;
+    }
+    const byId = resource.sections.find(s => s.id === reference);
+    if (byId) {
+      return byId;
     }
     const bySlug = resource.sections.filter(
       s => Section.match(s.label, reference) === 'slug'
