@@ -100,7 +100,7 @@ Die globalen Optionen (`--workspace`, `--format json`) stehen **hinter** dem Bef
 
 ### VS Code
 
-Mit der Extension aus dem Fork stehen Graph (`Foam: Show Graph`), Backlinks-Panel und Link-Vervollständigung in Markdown- und HTML-Dateien zur Verfügung. Umbenennen und Verschieben im Explorer schreibt Links ebenfalls um.
+Die Extension aus dem Fork entsteht im Fork mit `yarn package:fork` als `dist/foam-vscode-html-….vsix` und wird mit `code --install-extension <datei>.vsix` installiert (die offizielle Foam-Extension vorher deinstallieren). Damit stehen Graph (`Foam: Show Graph`), Backlinks-Panel und Link-Vervollständigung in Markdown- und HTML-Dateien zur Verfügung. Umbenennen und Verschieben im Explorer schreibt Links ebenfalls um.
 
 ## Arbeitsregeln
 

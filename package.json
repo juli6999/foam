@@ -13,6 +13,7 @@
     "version-packages": "changeset version",
     "tag-release": "node scripts/tag-release.js",
     "package-extension": "yarn workspace foam-vscode package",
+    "package:fork": "node scripts/package-fork.js",
     "install-extension": "yarn workspace foam-vscode install-extension",
     "publish:docs-site": "yarn build && node packages/foam-cli/out/index.js export ./docs --out ./.tmp/foam-docs-site --title \"Foam\" --description \"Using Foam\" --content-root user --site-url https://docs.foam.md",
     "reset": "yarn && yarn clean && yarn build",
